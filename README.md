@@ -1,84 +1,38 @@
-# hooked extension template
+# Desk panel for hooked
 
-A starting point for a [hooked](https://github.com/hookedlabs/hooked) extension that lives in its
-own repository. hooked installs it from git and loads it with no restart.
+A [hooked](https://github.com/hookedlabs/hooked) extension. Install it from the Store tab of the
+Extensions page, or with Install from git and `https://github.com/hookedlabs/hooked-ext-desk-panel`.
 
-The template is a small working extension, Example. It has:
+Pushes the state of your agents to [hooked panel](https://github.com/qjoly/hooked-panel), an
+Android app for a tablet on the desk. Off by default.
 
-- a page in the desktop app, drawn from a declarative view (`server/view.js`),
-- a setting (`settings.json`),
-- a tool for the sessions hooked drives (`tools.cjs`),
-- an action in the session menu (`extension.json`, `contributes.sessionMenu`),
-- background work that starts and stops with the extension (`server/index.js`).
+- **hooked dials the panel**, never the reverse: one WebSocket per address of `deskPanel.urls`
+  (Settings → Extensions; `192.168.0.238`, port 4124 unless given), reconnecting with a backoff up
+  to one minute. It sends `hello` (source `hooked-<host>`, kind `hooked`), then the retained state
+  `sessions` and the event `session.waiting`.
+- **`sessions`** is `{ value, label, items }`: the count of sessions waiting for you over the list.
+  An item is `{ id, title, project, status, activity, needsYou, more }`; `more` is the sheet a tap
+  opens on the panel: the question, plan or PR waiting, background jobs, todo progress, the last
+  prompt and reply, model, cost, context and age. Shown: sessions not archived that
+  are working, in the background or waiting for an answer; waiting or idle ones only for 12 h after
+  their last activity; at most 12, those waiting for you first (`lib/sessions.js`).
+- **`session.waiting`** fires when a session starts waiting for you; the first list after a start
+  is the baseline and fires nothing.
+- **The list comes from `GET /api/sessions`** on this hooked, with the internal token, the same
+  list the dashboard shows (other machines' sessions included). Polled every 5 s with its ETag, and
+  only while a panel is connected; resent every minute even when unchanged.
+- **Service only** (`ctx.service`): a dev server next to the service would push the same source
+  twice.
+- Read-only: nothing offers a tap yet, so the panel's `action` messages are ignored.
+- `GET /api/desk-panel` → `{ source, panels: [{ address, url, status, error }] }`.
 
-## Create your extension
-
-1. Click **Use this template** on GitHub, and create the repository in `hookedlabs` (or anywhere).
-2. Clone it, then rename the extension:
-
-   ```bash
-   node scripts/rename.mjs my-extension "My extension"
-   ```
-
-3. Run the tests:
-
-   ```bash
-   npm test
-   ```
-
-4. Load it into a real hooked. `HOOKED_CHECKOUT` is a clone of `hookedlabs/hooked` with its
-   dependencies installed (`npm ci`). The check uses temporary folders only:
-
-   ```bash
-   HOOKED_CHECKOUT=../hooked npm run check
-   ```
-
-5. Replace the notes with what your extension does.
-
-## Install it in hooked
-
-In hooked, open Settings, then Extensions, then Install from git. Type the repository URL. Add
-`#branch` to install another branch than `main`. hooked shows the commit it installed.
-
-While you develop, link the folder instead. hooked then reloads it on demand:
+## Develop
 
 ```bash
-ln -s "$PWD" ~/.claude/hooked/extensions/my-extension
-curl -X POST localhost:4123/api/extensions/reload -H 'Content-Type: application/json' -d '{"id":"my-extension"}'
+npm ci && npm test                        # the tests (vitest)
+HOOKED_CHECKOUT=../hooked npm run check   # loads the extension into a real hooked
 ```
 
-The folder name must be the extension id.
+## Versions
 
-## Files
-
-| File | What it is |
-|---|---|
-| `extension.json` | The manifest: id, label, version, `api: 1`, page, contributions |
-| `api.js` | The routes, under `/api/<id>` |
-| `server/index.js` | The lifecycle: `start`, `stop`, `available` (all optional) |
-| `server/view.js` | The desktop page as a tree of nodes |
-| `settings.json` | The settings the extension adds to hooked's settings |
-| `tools.cjs` | Tools for the sessions hooked drives |
-| `lib/` | Pure logic, tested with `node --test` |
-| `test/` | Tests. hooked does not load this folder |
-| `scripts/check.mjs` | Loads the extension into a real hooked and calls its routes |
-
-The full contract is in hooked's [docs/extensions.md](https://github.com/hookedlabs/hooked/blob/main/docs/extensions.md).
-
-## Rules
-
-- An extension imports only `node:` modules and its own files. hooked refuses any other import,
-  and it does not install dependencies. If you need a library, bundle it into a file of the
-  extension.
-- The extension runs inside hooked, with access to every session and to the disk. Keep background
-  work cheap, and make `stop()` undo what `start()` did.
-- The desktop page must be a declarative view (`desktop.view`). A native page needs code in the
-  desktop app, which an extension from git cannot bring.
-- Android does not draw declarative views yet: the page shows on the desktop and web apps only.
-- Keep the data of the extension in its own folder under `ctx.hookedDir`.
-
-## CI
-
-`.github/workflows/ci.yml` runs the tests, then loads the extension into hooked's `main` branch.
-It also runs every Monday, so a change in hooked that breaks the extension shows up even when
-the extension does not change.
+A release is a tag `vX.Y.Z` on `main`, with the same version in `extension.json`.

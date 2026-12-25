@@ -1,3 +1,12 @@
 {
-  "example.greeting": { "type": "string", "label": "Greeting", "hint": "Shown at the top of the page.", "maxLength": 200, "default": "Hello from an extension", "placeholder": "Hello" }
+  "deskPanel.urls": {
+    "type": "list",
+    "items": { "type": "string", "trim": true, "notBlank": true, "maxLength": 200 },
+    "dedupe": true,
+    "maxItems": 8,
+    "default": [],
+    "label": "Panels",
+    "placeholder": "192.168.0.238",
+    "hint": "Address of each tablet running hooked panel (port 4124 unless given)."
+  }
 }

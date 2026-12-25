@@ -1,26 +1,19 @@
 /*
- * The extension's lifecycle (all optional). hooked calls start() when the extension is switched
- * on, stop() when it is switched off, updated or removed: stop() must undo what start() did
- * (timers, watchers, child processes). available() hides the extension where it cannot run.
+ * The desk panel extension's lifecycle: one socket per address of `deskPanel.urls`, in the
+ * service only (a dev server next to it would push the same source twice).
  */
-import { createStore } from './store.js';
+import { useDeskPanelContext, applyPanels, stopPanels } from './push.js';
 
-let timer = null;
+let service = false;
 
 export default {
   start(ctx) {
-    ctx.log('started');
-    // The count next to the page: how many notes there are.
-    ctx.setBadge?.({ count: createStore(ctx.hookedDir).read().length });
-    // Background work goes here. Keep it cheap: it runs inside hooked.
-    timer = setInterval(() => {}, 60_000);
-    timer.unref();
+    useDeskPanelContext(ctx);
+    service = ctx.service;
+    if (service) applyPanels(ctx.settings()['deskPanel.urls']);
   },
-  stop() {
-    clearInterval(timer);
-    timer = null;
+  applySettings(values) {
+    if (service) applyPanels(values['deskPanel.urls']);
   },
-  available() {
-    return true;
-  },
+  stop() { stopPanels(); },
 };
